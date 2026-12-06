@@ -85,3 +85,7 @@ def generate():
         "translated_text": text,
         "audio_url": f"data:audio/mp3;base64,{audio_b64}"
     })
+@app.route("/", defaults={"path": ""})
+@app.route("/<path:path>")
+def catch_all(path):
+    return render_template("index.html")
