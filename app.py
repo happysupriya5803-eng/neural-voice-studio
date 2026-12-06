@@ -6,9 +6,7 @@ import edge_tts
 from deep_translator import GoogleTranslator
 
 app = Flask(__name__)
-os.makedirs("outputs", exist_ok=True)
 
-# 15+ Neural Voices (Female, Male, Kid, Cartoon)
 VOICES = {
     "hi-female": ("hi-IN-SwaraNeural", 0, 0),
     "hi-male": ("hi-IN-MadhurNeural", 0, 0),
@@ -57,7 +55,6 @@ def generate():
     if not text:
         return jsonify({"error": "Please enter some text or speak into the mic."}), 400
 
-    # Translate across any supported language
     if target_lang != "none":
         try:
             text = GoogleTranslator(source="auto", target=target_lang).translate(text)
@@ -71,7 +68,7 @@ def generate():
     final_rate = f"{base_rate + emo_rate:+d}%"
 
     filename = f"{uuid.uuid4().hex}.mp3"
-    filepath = os.path.join("outputs", filename)
+    filepath = os.path.join("/tmp", filename)
 
     async def save_audio():
         communicate = edge_tts.Communicate(text, voice_id, pitch=final_pitch, rate=final_rate)
@@ -86,8 +83,5 @@ def generate():
 
 @app.route("/download/<filename>")
 def download(filename):
-    filepath = os.path.join("outputs", filename)
+    filepath = os.path.join("/tmp", filename)
     return send_file(filepath, as_attachment=True, download_name="AI_Voice_Output.mp3")
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)
