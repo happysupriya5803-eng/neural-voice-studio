@@ -1,11 +1,9 @@
 import base64
 import io
-import os
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, request, jsonify
 from gtts import gTTS
 
-template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'templates'))
-app = Flask(__name__, template_folder=template_dir)
+app = Flask(__name__)
 
 VOICE_LANG_MAP = {
     "hi-female": "hi", "hi-male": "hi",
@@ -21,12 +19,8 @@ VOICE_LANG_MAP = {
     "zh-female": "zh-CN"
 }
 
-@app.route("/", defaults={"path": ""}, methods=["GET", "POST"])
-@app.route("/<path:path>", methods=["GET", "POST"])
-def handle_all(path):
-    if request.method == "GET":
-        return render_template("index.html")
-
+@app.route("/api/index", methods=["POST"])
+def generate():
     try:
         data = request.get_json(force=True)
         text = data.get("text", "").strip()
