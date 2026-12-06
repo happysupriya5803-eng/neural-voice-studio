@@ -1,12 +1,9 @@
 import base64
 import io
 import os
-import urllib.request
-import urllib.parse
-import json
 from flask import Flask, render_template, request, jsonify
 from gtts import gTTS
-from deep_translator import GoogleTranslator
+from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'templates'))
 app = Flask(__name__, template_folder=template_dir)
@@ -36,20 +33,18 @@ VOICE_LANG_MAP = {
 }
 
 def smart_translate(text, source_lang, target_lang):
-    # 1. Try GoogleTranslator first
-    try:
-        return GoogleTranslator(source="auto", target=target_lang).translate(text)
-    except Exception:
-        pass
-
-    # 2. Fallback to MyMemory API (never blocked on Vercel)
     src = source_lang.split("-")[0] if source_lang else "en"
     if src == target_lang:
         return text
-    url = f"https://translated.net{urllib.parse.quote(text)}&langpair={src}|{target_lang}"
-    req = urllib.request.urlopen(url, timeout=10)
-    res_data = json.loads(req.read().decode("utf-8"))
-    return res_data["responseData"]["translatedText"]
+
+    # 1. Try MyMemoryTranslator first (works reliably on Vercel without IP blocks)
+    try:
+        return MyMemoryTranslator(source=src, target=target_lang).translate(text)
+    except Exception:
+        pass
+
+    # 2. Fallback to GoogleTranslator
+    return GoogleTranslator(source="auto", target=target_lang).translate(text)
 
 @app.route("/", defaults={"path": ""}, methods=["GET", "POST"])
 @app.route("/<path:path>", methods=["GET", "POST"])
