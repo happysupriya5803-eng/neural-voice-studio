@@ -3,7 +3,6 @@ import io
 import os
 from flask import Flask, render_template, request, jsonify
 from gtts import gTTS
-from deep_translator import GoogleTranslator, MyMemoryTranslator
 
 template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'templates'))
 app = Flask(__name__, template_folder=template_dir)
@@ -32,20 +31,6 @@ VOICE_LANG_MAP = {
     "zh-female": "zh-CN"
 }
 
-def smart_translate(text, source_lang, target_lang):
-    src = source_lang.split("-")[0] if source_lang else "en"
-    if src == target_lang:
-        return text
-
-    # 1. Try MyMemoryTranslator first (works reliably on Vercel without IP blocks)
-    try:
-        return MyMemoryTranslator(source=src, target=target_lang).translate(text)
-    except Exception:
-        pass
-
-    # 2. Fallback to GoogleTranslator
-    return GoogleTranslator(source="auto", target=target_lang).translate(text)
-
 @app.route("/", defaults={"path": ""}, methods=["GET", "POST"])
 @app.route("/<path:path>", methods=["GET", "POST"])
 def handle_all(path):
@@ -55,18 +40,14 @@ def handle_all(path):
     try:
         data = request.get_json(force=True)
         text = data.get("text", "").strip()
-        source_lang = data.get("source_lang", "en-US")
-        target_lang = data.get("target_lang", "none")
+        override_lang = data.get("tts_lang_override", "none")
         voice_key = data.get("voice", "en-female")
         emotion_key = data.get("emotion", "neutral")
 
         if not text:
             return jsonify({"error": "Please enter some text or speak into the mic."}), 400
 
-        if target_lang != "none":
-            text = smart_translate(text, source_lang, target_lang)
-
-        tts_lang = target_lang if target_lang != "none" else VOICE_LANG_MAP.get(voice_key, "en")
+        tts_lang = override_lang if override_lang != "none" else VOICE_LANG_MAP.get(voice_key, "en")
         is_slow = emotion_key in ["sad", "calm", "dramatic"]
 
         tts = gTTS(text=text, lang=tts_lang, slow=is_slow)
