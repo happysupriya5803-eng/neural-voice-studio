@@ -26,11 +26,11 @@
     <h1>🎙️ Neural AI Voice & Multi-Language Studio</h1>
 
     <label>1. Enter Text or Speak Using Microphone</label>
-    <textarea id="textInput" placeholder="Type in any language (English, Hindi, Marathi, Japanese, Spanish, etc.)..."></textarea>
+    <textarea id="textInput" placeholder="Type in English, Hindi, Marathi, Japanese, Spanish, etc..."></textarea>
 
     <div class="grid">
       <div>
-        <label>2. Input Language (for Mic & Translation)</label>
+        <label>2. Input Language (Mic & Translation Source)</label>
         <select id="micLang">
           <option value="en-US">English</option>
           <option value="hi-IN">Hindi (हिन्दी)</option>
@@ -128,104 +128,82 @@
 
   <script>
     function recordVoice() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        alert("Please use Google Chrome or Microsoft Edge for voice input.");
-        return;
-      }
-      const rec = new SpeechRecognition();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert("Use Google Chrome or Microsoft Edge for voice input.");
+      const rec = new SR();
       rec.lang = document.getElementById("micLang").value;
-      rec.onresult = (e) => {
-        document.getElementById("textInput").value = e.results[0][0].transcript;
-      };
+      rec.onresult = (e) => { document.getElementById("textInput").value = e.results[0][0].transcript; };
       rec.start();
     }
 
-    async function translateInBrowser(text, sourceLang, targetLang) {
-      if (targetLang === "none") return text;
-      const src = sourceLang.split("-")[0];
-      if (src === targetLang) return text;
-      const apiHost = ["api", "mymemory", "translated", "net"].join(".");
-      const url = "https://" + apiHost + "/get?q=" + encodeURIComponent(text) + "&langpair=" + src + "|" + targetLang;
-      const res = await fetch(url);
+    async function translateText(text, srcLang, tgtLang) {
+      if (tgtLang === "none") return text;
+      const src = srcLang.split("-")[0];
+      if (src === tgtLang) return text;
+      const host = ["api", "mymemory", "translated", "net"].join(".");
+      const res = await fetch("https://" + host + "/get?q=" + encodeURIComponent(text) + "&langpair=" + src + "|" + tgtLang);
       const data = await res.json();
       if (data && data.responseData && data.responseData.translatedText) {
         return data.responseData.translatedText;
       }
-      throw new Error("Translation service unavailable");
+      throw new Error("Translation failed. Check your internet connection.");
     }
 
     async function generateAudio() {
       const btn = document.getElementById("genBtn");
       const rawText = document.getElementById("textInput").value.trim();
-      const sourceLang = document.getElementById("micLang").value;
-      const targetLang = document.getElementById("targetLang").value;
+      const srcLang = document.getElementById("micLang").value;
+      const tgtLang = document.getElementById("targetLang").value;
 
-      if (!rawText) {
-        alert("Please enter some text or speak into the mic.");
-        return;
-      }
+      if (!rawText) return alert("Please enter text or speak first.");
 
       btn.innerText = "⏳ Translating & Generating...";
       btn.disabled = true;
 
       try {
-        const finalText = await translateInBrowser(rawText, sourceLang, targetLang);
-
-        const response = await fetch("/generate", {
+        const finalText = await translateText(rawText, srcLang, tgtLang);
+        const res = await fetch("/generate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: finalText,
-            tts_lang_override: targetLang,
+            tts_lang_override: tgtLang,
             voice: document.getElementById("voiceSelect").value,
             emotion: document.getElementById("emotionSelect").value
           })
         });
 
-        const textResponse = await response.text();
-        let data;
-        try {
-          data = JSON.parse(textResponse);
-        } catch (e) {
-          throw new Error("Server error: " + textResponse.slice(0, 120));
-        }
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
 
-        if (data.error) {
-          alert(data.error);
-        } else {
-          document.getElementById("translatedText").innerText = finalText;
-          document.getElementById("translatedBox").style.display = "block";
+        document.getElementById("translatedText").innerText = finalText;
+        document.getElementById("translatedBox").style.display = "block";
 
-          const player = document.getElementById("audioPlayer");
-          player.src = data.audio_url;
-          player.style.display = "block";
+        const player = document.getElementById("audioPlayer");
+        player.src = data.audio_url;
+        player.style.display = "block";
 
-          const voiceVal = document.getElementById("voiceSelect").value;
-          const emoVal = document.getElementById("emotionSelect").value;
-          player.preservesPitch = false;
+        const voiceVal = document.getElementById("voiceSelect").value;
+        const emoVal = document.getElementById("emotionSelect").value;
+        player.preservesPitch = false;
 
-          let rate = 1.0;
-          if (voiceVal.includes("male")) rate = 0.85;
-          else if (voiceVal.includes("kid")) rate = 1.25;
-          else if (voiceVal === "cartoon-chipmunk") rate = 1.45;
-          else if (voiceVal === "cartoon-monster") rate = 0.72;
+        let rate = 1.0;
+        if (voiceVal.includes("male")) rate = 0.85;
+        else if (voiceVal.includes("kid")) rate = 1.25;
+        else if (voiceVal === "cartoon-chipmunk") rate = 1.45;
+        else if (voiceVal === "cartoon-monster") rate = 0.72;
 
-          if (emoVal === "happy" || emoVal === "angry") rate += 0.1;
-          else if (emoVal === "sad" || emoVal === "calm") rate -= 0.08;
+        if (emoVal === "happy" || emoVal === "angry") rate += 0.1;
+        else if (emoVal === "sad" || emoVal === "calm") rate -= 0.08;
 
-          player.playbackRate = rate;
-          player.play();
+        player.playbackRate = rate;
+        player.play();
 
-          const dl = document.getElementById("downloadLink");
-          dl.href = data.audio_url;
-          dl.style.display = "block";
-        }
+        const dl = document.getElementById("downloadLink");
+        dl.href = data.audio_url;
+        dl.style.display = "block";
       } catch (err) {
-        alert("Error: " + err.message);
-      }
-      } catch (err) {
-        alert("Error: " + err.message);
+        alert(err.message);
       }
 
       btn.innerText = "✨ Translate & Generate MP3";
@@ -234,4 +212,3 @@
   </script>
 </body>
 </html>
-
