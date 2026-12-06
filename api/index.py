@@ -2,11 +2,11 @@ import asyncio
 import base64
 import io
 import os
+import traceback
 from flask import Flask, render_template, request, jsonify
 import edge_tts
 from deep_translator import GoogleTranslator
 
-# Point templates folder to parent directory since this file is inside /api
 template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'templates'))
 app = Flask(__name__, template_folder=template_dir)
 
@@ -43,48 +43,56 @@ EMOTIONS = {
     "dramatic": (-15, -8)
 }
 
-@app.route("/")
-def index():
-    return render_template("index.html")
+def run_async(coro):
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        return loop.run_until_complete(coro)
+    finally:
+        loop.close()
 
 @app.route("/generate", methods=["POST"])
 def generate():
-    data = request.json
-    text = data.get("text", "").strip()
-    target_lang = data.get("target_lang", "none")
-    voice_key = data.get("voice", "en-female")
-    emotion_key = data.get("emotion", "neutral")
+    try:
+        data = request.get_json(force=True)
+        text = data.get("text", "").strip()
+        target_lang = data.get("target_lang", "none")
+        voice_key = data.get("voice", "en-female")
+        emotion_key = data.get("emotion", "neutral")
 
-    if not text:
-        return jsonify({"error": "Please enter some text or speak into the mic."}), 400
+        if not text:
+            return jsonify({"error": "Please enter some text or speak into the mic."}), 400
 
-    if target_lang != "none":
-        try:
+        if target_lang != "none":
             text = GoogleTranslator(source="auto", target=target_lang).translate(text)
-        except Exception as e:
-            return jsonify({"error": f"Translation error: {str(e)}"}), 500
 
-    voice_id, base_pitch, base_rate = VOICES.get(voice_key, ("en-US-JennyNeural", 0, 0))
-    emo_pitch, emo_rate = EMOTIONS.get(emotion_key, (0, 0))
+        voice_id, base_pitch, base_rate = VOICES.get(voice_key, ("en-US-JennyNeural", 0, 0))
+        emo_pitch, emo_rate = EMOTIONS.get(emotion_key, (0, 0))
 
-    final_pitch = f"{base_pitch + emo_pitch:+d}Hz"
-    final_rate = f"{base_rate + emo_rate:+d}%"
+        final_pitch = f"{base_pitch + emo_pitch:+d}Hz"
+        final_rate = f"{base_rate + emo_rate:+d}%"
 
-    async def get_audio_bytes():
-        communicate = edge_tts.Communicate(text, voice_id, pitch=final_pitch, rate=final_rate)
-        audio_stream = io.BytesIO()
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                audio_stream.write(chunk["data"])
-        return audio_stream.getvalue()
+        async def get_audio_bytes():
+            communicate = edge_tts.Communicate(text, voice_id, pitch=final_pitch, rate=final_rate)
+            audio_stream = io.BytesIO()
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_stream.write(chunk["data"])
+            return audio_stream.getvalue()
 
-    audio_bytes = asyncio.run(get_audio_bytes())
-    audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+        audio_bytes = run_async(get_audio_bytes())
+        if not audio_bytes:
+            return jsonify({"error": "No audio returned from voice engine."}), 500
 
-    return jsonify({
-        "translated_text": text,
-        "audio_url": f"data:audio/mp3;base64,{audio_b64}"
-    })
+        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+
+        return jsonify({
+            "translated_text": text,
+            "audio_url": f"data:audio/mp3;base64,{audio_b64}"
+        })
+    except Exception as e:
+        return jsonify({"error": f"Backend Error: {str(e)}"}), 500
+
 @app.route("/", defaults={"path": ""})
 @app.route("/<path:path>")
 def catch_all(path):
