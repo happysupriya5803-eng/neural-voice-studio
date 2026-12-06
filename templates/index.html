@@ -152,6 +152,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: document.getElementById("textInput").value,
+            source_lang: document.getElementById("micLang").value,
             target_lang: document.getElementById("targetLang").value,
             voice: document.getElementById("voiceSelect").value,
             emotion: document.getElementById("emotionSelect").value
