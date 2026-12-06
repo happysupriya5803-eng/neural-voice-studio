@@ -8,26 +8,16 @@ template_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'te
 app = Flask(__name__, template_folder=template_dir)
 
 VOICE_LANG_MAP = {
-    "hi-female": "hi",
-    "hi-male": "hi",
-    "en-female": "en",
-    "en-male": "en",
-    "en-kid": "en",
-    "hi-kid": "hi",
-    "cartoon-chipmunk": "en",
-    "cartoon-monster": "en",
-    "mr-female": "mr",
-    "mr-male": "mr",
-    "ta-female": "ta",
-    "te-female": "te",
-    "bn-female": "bn",
-    "ja-female": "ja",
-    "ja-male": "ja",
-    "ko-female": "ko",
-    "es-female": "es",
-    "fr-female": "fr",
-    "de-female": "de",
-    "ar-female": "ar",
+    "hi-female": "hi", "hi-male": "hi",
+    "en-female": "en", "en-male": "en",
+    "en-kid": "en", "hi-kid": "hi",
+    "cartoon-chipmunk": "en", "cartoon-monster": "en",
+    "mr-female": "mr", "mr-male": "mr",
+    "ta-female": "ta", "te-female": "te",
+    "bn-female": "bn", "ja-female": "ja",
+    "ja-male": "ja", "ko-female": "ko",
+    "es-female": "es", "fr-female": "fr",
+    "de-female": "de", "ar-female": "ar",
     "zh-female": "zh-CN"
 }
 
@@ -45,7 +35,7 @@ def handle_all(path):
         emotion_key = data.get("emotion", "neutral")
 
         if not text:
-            return jsonify({"error": "Please enter some text or speak into the mic."}), 400
+            return jsonify({"error": "Please enter text or speak first."}), 400
 
         tts_lang = override_lang if override_lang != "none" else VOICE_LANG_MAP.get(voice_key, "en")
         is_slow = emotion_key in ["sad", "calm", "dramatic"]
@@ -53,13 +43,11 @@ def handle_all(path):
         tts = gTTS(text=text, lang=tts_lang, slow=is_slow)
         audio_stream = io.BytesIO()
         tts.write_to_fp(audio_stream)
-        audio_bytes = audio_stream.getvalue()
-
-        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+        audio_b64 = base64.b64encode(audio_stream.getvalue()).decode("utf-8")
 
         return jsonify({
             "translated_text": text,
             "audio_url": f"data:audio/mp3;base64,{audio_b64}"
         })
     except Exception as e:
-        return jsonify({"error": f"Error: {str(e)}"}), 500
+        return jsonify({"error": f"Server Error: {str(e)}"}), 500
