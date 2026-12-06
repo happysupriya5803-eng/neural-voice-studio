@@ -237,3 +237,4 @@ HTML_PAGE = """<!DOCTYPE html>
           player.preservesPitch = false;
 
           let rate = 1.0;
+
