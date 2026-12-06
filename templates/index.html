@@ -178,6 +178,81 @@
       btn.innerText = "✨ Translate & Generate MP3";
       btn.disabled = false;
     }
+   <script>
+    function recordVoice() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return alert("Please use Google Chrome or Microsoft Edge for voice input.");
+      const rec = new SpeechRecognition();
+      rec.lang = document.getElementById("micLang").value;
+      rec.onresult = (e) => {
+        document.getElementById("textInput").value = e.results[0][0].transcript;
+      };
+      rec.start();
+    }
+
+    async function generateAudio() {
+      const btn = document.getElementById("genBtn");
+      btn.innerText = "⏳ Generating Audio...";
+      btn.disabled = true;
+
+      try {
+        const response = await fetch("/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text: document.getElementById("textInput").value,
+            target_lang: document.getElementById("targetLang").value,
+            voice: document.getElementById("voiceSelect").value,
+            emotion: document.getElementById("emotionSelect").value
+          })
+        });
+
+        const textResponse = await response.text();
+        let data;
+        try {
+          data = JSON.parse(textResponse);
+        } catch (e) {
+          throw new Error("Server returned invalid response: " + textResponse.slice(0, 100));
+        }
+
+        if (data.error) {
+          alert(data.error);
+        } else {
+          document.getElementById("translatedText").innerText = data.translated_text;
+          document.getElementById("translatedBox").style.display = "block";
+
+          const player = document.getElementById("audioPlayer");
+          player.src = data.audio_url;
+          player.style.display = "block";
+
+          // Apply Male / Female / Kid / Cartoon / Emotion pitch & speed effects
+          const voiceVal = document.getElementById("voiceSelect").value;
+          const emoVal = document.getElementById("emotionSelect").value;
+          player.preservesPitch = false;
+
+          let rate = 1.0;
+          if (voiceVal.includes("male")) rate = 0.85;
+          else if (voiceVal.includes("kid")) rate = 1.25;
+          else if (voiceVal === "cartoon-chipmunk") rate = 1.45;
+          else if (voiceVal === "cartoon-monster") rate = 0.72;
+
+          if (emoVal === "happy" || emoVal === "angry") rate += 0.1;
+          else if (emoVal === "sad" || emoVal === "calm") rate -= 0.08;
+
+          player.playbackRate = rate;
+          player.play();
+
+          const dl = document.getElementById("downloadLink");
+          dl.href = data.audio_url;
+          dl.style.display = "block";
+        }
+      } catch (err) {
+        alert(err.message);
+      }
+
+      btn.innerText = "✨ Translate & Generate MP3";
+      btn.disabled = false;
+    }
   </script>
 </body>
 </html>
