@@ -72,29 +72,29 @@
 
     <div class="grid">
       <div>
-        <label>4. Neural Voice (Gender / Age / Cartoon / Language)</label>
+        <label>4. Voice Style (Gender / Age / Cartoon / Language)</label>
         <select id="voiceSelect">
-          <option value="hi-female">Hindi - Female (Swara Neural)</option>
-          <option value="hi-male">Hindi - Male (Madhur Neural)</option>
-          <option value="en-female">English - Female (Jenny Neural)</option>
-          <option value="en-male">English - Male (Guy Neural)</option>
-          <option value="en-kid">Kid Voice - English (Ana Neural)</option>
+          <option value="hi-female">Hindi - Female</option>
+          <option value="hi-male">Hindi - Male (Deep)</option>
+          <option value="en-female">English - Female</option>
+          <option value="en-male">English - Male (Deep)</option>
+          <option value="en-kid">Kid Voice - English</option>
           <option value="hi-kid">Kid Voice - Hindi</option>
           <option value="cartoon-chipmunk">Cartoon Chipmunk (High Pitch)</option>
           <option value="cartoon-monster">Cartoon Monster / Giant (Deep)</option>
-          <option value="mr-female">Marathi - Female (Aarohi Neural)</option>
-          <option value="mr-male">Marathi - Male (Manohar Neural)</option>
-          <option value="ta-female">Tamil - Female (Pallavi Neural)</option>
-          <option value="te-female">Telugu - Female (Shruti Neural)</option>
-          <option value="bn-female">Bengali - Female (Tanishaa Neural)</option>
-          <option value="ja-female">Japanese - Female (Nanami Neural)</option>
-          <option value="ja-male">Japanese - Male (Keita Neural)</option>
-          <option value="ko-female">Korean - Female (SunHi Neural)</option>
-          <option value="es-female">Spanish - Female (Elvira Neural)</option>
-          <option value="fr-female">French - Female (Denise Neural)</option>
-          <option value="de-female">German - Female (Katja Neural)</option>
-          <option value="ar-female">Arabic - Female (Zariyah Neural)</option>
-          <option value="zh-female">Chinese - Female (Xiaoxiao Neural)</option>
+          <option value="mr-female">Marathi - Female</option>
+          <option value="mr-male">Marathi - Male</option>
+          <option value="ta-female">Tamil - Female</option>
+          <option value="te-female">Telugu - Female</option>
+          <option value="bn-female">Bengali - Female</option>
+          <option value="ja-female">Japanese - Female</option>
+          <option value="ja-male">Japanese - Male</option>
+          <option value="ko-female">Korean - Female</option>
+          <option value="es-female">Spanish - Female</option>
+          <option value="fr-female">French - Female</option>
+          <option value="de-female">German - Female</option>
+          <option value="ar-female">Arabic - Female</option>
+          <option value="zh-female">Chinese - Female</option>
         </select>
       </div>
 
@@ -112,8 +112,8 @@
     </div>
 
     <div class="actions">
-      <button class="btn-mic" onclick="recordVoice()">🎤 Speak (Speech-to-Text)</button>
-      <button class="btn-gen" id="genBtn" onclick="generateAudio()">✨ Translate & Generate MP3</button>
+      <button type="button" class="btn-mic" onclick="recordVoice()">🎤 Speak (Speech-to-Text)</button>
+      <button type="button" class="btn-gen" id="genBtn" onclick="generateAudio()">✨ Translate & Generate MP3</button>
     </div>
 
     <div class="output-box" id="translatedBox">
@@ -129,59 +129,10 @@
   <script>
     function recordVoice() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert("Please use Google Chrome or Microsoft Edge for voice input.");
-      const rec = new SpeechRecognition();
-      rec.lang = document.getElementById("micLang").value;
-      rec.onresult = (e) => {
-        document.getElementById("textInput").value = e.results[0][0].transcript;
-      };
-      rec.start();
-    }
-
-    async function generateAudio() {
-      const btn = document.getElementById("genBtn");
-      btn.innerText = "⏳ Generating Neural Audio...";
-      btn.disabled = true;
-
-      try {
-        const response = await fetch("/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: document.getElementById("textInput").value,
-            target_lang: document.getElementById("targetLang").value,
-            voice: document.getElementById("voiceSelect").value,
-            emotion: document.getElementById("emotionSelect").value
-          })
-        });
-
-        const data = await response.json();
-        if (data.error) {
-          alert(data.error);
-        } else {
-          document.getElementById("translatedText").innerText = data.translated_text;
-          document.getElementById("translatedBox").style.display = "block";
-
-          const player = document.getElementById("audioPlayer");
-          player.src = data.audio_url;
-          player.style.display = "block";
-          player.play();
-
-          const dl = document.getElementById("downloadLink");
-          dl.href = data.audio_url;
-          dl.style.display = "block";
-        }
-      } catch (err) {
-        alert("Server error. Please try again.");
+      if (!SpeechRecognition) {
+        alert("Please use Google Chrome or Microsoft Edge for voice input.");
+        return;
       }
-
-      btn.innerText = "✨ Translate & Generate MP3";
-      btn.disabled = false;
-    }
-   <script>
-    function recordVoice() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert("Please use Google Chrome or Microsoft Edge for voice input.");
       const rec = new SpeechRecognition();
       rec.lang = document.getElementById("micLang").value;
       rec.onresult = (e) => {
@@ -212,7 +163,7 @@
         try {
           data = JSON.parse(textResponse);
         } catch (e) {
-          throw new Error("Server returned invalid response: " + textResponse.slice(0, 100));
+          throw new Error("Server error: " + textResponse.slice(0, 120));
         }
 
         if (data.error) {
@@ -225,7 +176,6 @@
           player.src = data.audio_url;
           player.style.display = "block";
 
-          // Apply Male / Female / Kid / Cartoon / Emotion pitch & speed effects
           const voiceVal = document.getElementById("voiceSelect").value;
           const emoVal = document.getElementById("emotionSelect").value;
           player.preservesPitch = false;
